@@ -1,0 +1,32 @@
+stages:
+  - tests
+
+variables:
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx1024m"
+
+mr_tests:
+  stage: tests
+  image: docker.io/kbats/ubuntu-jdk21
+  timeout: 5m
+  script:
+    - ./gradlew ktlintCheck --continue || ktlint2codequality build/reports/ktlint/ktlintMainSourceSetCheck/ktlintMainSourceSetCheck.json gl-codequality.json && exit 1
+    - ./gradlew build
+    
+  artifacts:
+    reports:
+      codequality: gl-codequality.json
+    when: always
+  only:
+    - merge_requests
+
+code_quality_baseline:
+  stage: tests
+  image: docker.io/kbats/ubuntu-jdk21
+  script:
+    - echo "[]" > gl-codequality.json
+  artifacts:
+    reports:
+      codequality: gl-codequality.json
+    when: always
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
