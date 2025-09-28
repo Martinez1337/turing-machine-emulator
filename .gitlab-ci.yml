@@ -9,7 +9,7 @@ mr_tests:
   image: docker.io/kbats/ubuntu-jdk21
   timeout: 5m
   script:
-    - ./gradlew ktlintCheck --continue || ktlint2codequality build/reports/ktlint/ktlintMainSourceSetCheck/ktlintMainSourceSetCheck.json gl-codequality.json && exit 1
+    - ./gradlew ktlintCheck && echo "[]" > gl-codequality.json || ktlint2codequality build/reports/ktlint/ktlintMainSourceSetCheck/ktlintMainSourceSetCheck.json gl-codequality.json && exit 1
     - ./gradlew build
     
   artifacts:
