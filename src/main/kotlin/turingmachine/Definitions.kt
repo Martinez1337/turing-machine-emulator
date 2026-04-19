@@ -24,4 +24,4 @@ data class TransitionFunction(
         this(state, symbol, Transition(state, symbol, move))
 }
 
-val BLANK = 0.toChar()
+const val BLANK = 0.toChar()
