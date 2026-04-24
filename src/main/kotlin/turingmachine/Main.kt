@@ -1,14 +1,17 @@
 package turingmachine
 
 import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.ProgramResult
 import com.github.ajalt.clikt.core.main
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.optional
+import com.github.ajalt.clikt.parameters.options.check
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.double
 import com.github.ajalt.clikt.parameters.types.file
+import java.io.File
 
 class TuringMachineApp : CliktCommand() {
     private val machineDefFile by argument(help = "Путь к файлу описания Машины Тьюринга")
@@ -23,15 +26,18 @@ class TuringMachineApp : CliktCommand() {
     private val delaySeconds: Double by option("--delay", help = "Задержка между шагами в секундах")
         .double()
         .default(0.5)
+        .check("Задержка не может быть отрицательной") { delaySeconds > 0 }
+
+    private val whiteSpace = Regex("\\s+")
 
     override fun run() {
         // Подготовка
         val inputWord =
-            if (inputFile != null) {
-                inputFile!!.readText().trim()
-            } else {
-                echo("Файл с входным словом не передан. Введите входное слово:")
-                readlnOrNull()?.trim() ?: ""
+            try {
+                getInputWord()
+            } catch (e: Exception) {
+                echo("Ошибка ввода: ${e.message}", err = true)
+                throw ProgramResult(1)
             }
 
         val tm =
@@ -51,7 +57,7 @@ class TuringMachineApp : CliktCommand() {
         for (snapshot in seq) {
             echo(snapshot.toString())
             finalSnapshot = snapshot
-            if (snapshot.state == tm.acceptedState || snapshot.state == tm.rejectedState) {
+            if (tm.isStoppedState(snapshot)) {
                 break
             }
             if (isAuto) {
@@ -77,15 +83,30 @@ class TuringMachineApp : CliktCommand() {
     ) {
         echo("\n--- Исполнение завершено ---")
         if (finalSnapshot != null) {
-            when (finalSnapshot.state) {
-                tm.acceptedState -> echo("Результат: Accepted (Слово принято)")
-                tm.rejectedState -> echo("Результат: Rejected (Слово отвергнуто)")
+            when {
+                tm.isAcceptedState(finalSnapshot) -> echo("Результат: Accepted (Слово принято)")
+                tm.isRejectedState(finalSnapshot) -> echo("Результат: Rejected (Слово отвергнуто)")
                 else -> echo("Машина остановилась в неизвестном состоянии: ${finalSnapshot.state}")
             }
         }
     }
 
-    private fun parseMachineFile(file: java.io.File): TuringMachine {
+    private fun getInputWord(): String {
+        val rawInput =
+            if (inputFile != null) {
+                inputFile!!.readLines().firstOrNull { it.isNotBlank() }?.trim()
+            } else {
+                echo("Введите входное слово:")
+                readlnOrNull()?.trim()
+            }
+
+        print("rawInput = $rawInput")
+
+        if (rawInput == null) throw IllegalArgumentException("Ввод не может быть пустым")
+        return rawInput
+    }
+
+    private fun parseMachineFile(file: File): TuringMachine {
         var start = ""
         var accept = ""
         var reject = ""
@@ -115,7 +136,7 @@ class TuringMachineApp : CliktCommand() {
         line: String,
         blankStr: String,
     ): TransitionFunction {
-        val parts = line.split(Regex("\\s+"))
+        val parts = line.split(whiteSpace)
         if (parts.size < 6 || parts[2] != "->") {
             throw IllegalArgumentException("Некорректный формат строки перехода: $line")
         }
