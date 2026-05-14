@@ -1,111 +1,223 @@
-# Задание 2. Машина Тьюринга
+# Kotlin Turing Machine Emulator
 
-Вам необходимо реализовать эмулятор [Машины Тьюринга](https://nerc.itmo.ru/wiki/index.php?title=%D0%9C%D0%B0%D1%88%D0%B8%D0%BD%D0%B0_%D0%A2%D1%8C%D1%8E%D1%80%D0%B8%D0%BD%D0%B3%D0%B0).
+A console-based **Turing Machine emulator** written in Kotlin.  
+The project implements a potentially infinite tape, transition-based machine execution, step-by-step simulation, and a small CLI utility for running custom machine descriptions from files.
 
-Для простоты будем считать, что 
-* На ленте может быть записан любой `Char`.
-* Входное слово может состоять из любых символов, кроме символа с кодом `0`.
-* В качестве пробельного (blank) символа на ленте используется символ с кодом `0` (есть соответствующая константа в `Definitions.kt`) и все свободные ячейки ленты заполнены этим символом.
-* В качестве состояния машины может использоваться любая строка типа `String`.
-* Стартовое, допускающее и отвергающее состояния задаются при создании машины строками (названиями соответствующих состояний). 
-* Функция переходов задается произвольной коллекцией типа `TransitionFunction`. 
-  Если в коллекции нет перехода из состояния `s` по символу на ленте `c`, Машина Тьюринга должна перейти в отвергающее состояние и никак не поменять ленту.
+The original implementation was created as a university assignment, but the project is structured as a standalone educational tool for experimenting with formal computation models.
 
-## TuringMachine
+## Overview
 
-Реализуйте класс `TuringMachine.Tape`, позволяющий хранить конечный подотрезок потенциально бесконечной ленты Машины Тьюринга.
+A Turing Machine is a simple abstract computational model consisting of:
 
-* Конструктор от строки (`String`) должен создавать ленту. При использовании этого конструктора строка должна копироваться на ленту слева направо, а головка машины указывать на первый символ строки.
-* Поле `content: CharArray` должно возвращать текущее содержимое ленты.
-  Содержимое должно возвращаться без префикса и суффикса из символов `Blank`.
-  При этом, если головка ленты указывает на какой-то символ в префиксе или суффиксе из пробельных символов, часть ленты до головки должна также попасть в `content`.
-  Массив, полученный из этого поля, должен не изменяться при последующих изменениях ленты.
-* Поле `position: Int` должно возвращать номер символа в массиве `content`, на который сейчас указывает головка ленты. Значение поля должно получаться за `O(1)`.
-* Метод `applyTransition(char: Char, move: TapeTransition): Tape`, который записывает на текущую позицию ленты символ `char` и сдвигает головку в направлении `move`. Время работы метода должно быть `O(1)` (возможно, амортизировано).
-* Метод `copy`, который создает копию ленты.
-* Метод `equals`, который сравнивает ленту с другой такой же лентой. Ленты считаются равными, если они имеют одинаковый `content` и `position`.
-* Метод `toString`, который выводит понятное (на ваше усмотрение) представление ленты.
-* Лента должна эмулировать ленту бесконечной длины, при этом для хранения использовать `O(N)` памяти, где `N` - максимальная длина `content` за все время.
-* Для простоты реализации класс `Tape` может быть изменяем. То есть из `applyTransition` можно возвращать тот же экземпляр ленты, что и тот, на котором был вызван метод.
+- an infinite tape divided into cells;
+- a head that reads and writes symbols on the tape;
+- a finite set of states;
+- transition rules that define how the machine moves from one configuration to another.
 
-Реализуйте класс `TuringMachine.Snapshot`, хранящий в себе "снимок" состояния машины с полями `state: String` и `tape: TuringMachine.Tape`.
-* Должен быть конструктор от `state` и `tape`.
-* Метод `applyTransition(transition: Transition): Snapshot`, который возвращает новый "снимок" машины после применения перехода `transition`.
-* Метод `equals`, который сравнивает снимок с другим снимком Машины Тьюринга.
-* Метод `toString(): String`, который выводит понятное (на ваше усмотрение) представление "снимка".
-* Метод `copy(): Snapshot`, который возвращает полную копию "снимка".
-* Поскольку в задании выше допускается изменяемость `TuringMachine.Tape`, то и состояние ленты внутри "снимка" может изменяться после `applyTransition`, что не является проблемой.
+This project allows you to describe such a machine in a text file, provide an input word, and observe how the machine processes it step by step.
 
-Добавьте реализацию Машины Тьюринга в класс TuringMachine.
+## Features
 
-* Класс должен иметь конструктор с параметрами `startingState: String, acceptedState: String, rejectedState: String, transitions: Collection<TransitionFunction>`.
-* Функция `initialSnapshot(input: String): Snapshot` по входному слову должна генерировать снимок Машины Тьюринга `Snapshot` из стартового состояния и пустой ленты, с записанным на нее словом из `input`.
-* Функция `simulateStep(snapshot: Snapshot): Snapshot` должна симулировать один шаг Машины Тьюринга и по снимку `Snapshot` возвращать новый снимок `Snapshot`.
-* Функция `simulate(initialString: String): Sequence<Snapshot>` должна симулировать работу Машины Тьюринга и возвращать `Sequence<Snapshot>`. 
+- **Custom Turing Machine definitions** loaded from text files.
+- **Finite-memory representation of an infinite tape**.
+- **Step-by-step execution mode** for debugging and learning.
+- **Automatic execution mode** with configurable delay.
+- **Accepted / Rejected final result** after simulation finishes.
+- **Readable machine snapshots** showing the current state, tape content, and head position.
+- **Lazy simulation via Kotlin `Sequence`**, which supports potentially infinite execution.
+- **Efficient transition lookup** designed for constant-time simulation steps.
 
-Симуляция исполнения машины Тьюринга должна происходить, пока машина не окажется в допускающем или отвергающем состоянии.
-Исполнение машины Тьюринга потенциально может быть бесконечным, поэтому и `Sequence<Snapshot>` может быть бесконечным.
-Из-за того, что `Snapshot` изменяемый, достаточно, чтобы внутреннее состояние "снимка" внутри `Sequence` было корректным до симуляции следующего шага машины.
-Один шаг симуляции Машины Тьюринга должен выполняться за `O(1)`.
+## Tech Stack
 
-При выполнении этой части задания уделите внимание
-* эффективности хранения ленты и "снимков" Машины Тьюринга,
-* асимптотической сложности операций симуляции и прочих,
-* организации кода внутри классов,
-* инкапсуляции в разрабатываемых классах.
+- **Kotlin**
+- **Gradle**
+- **Clikt** for command-line argument parsing
+- **JUnit / Kotlin test tooling**
+- **ktlint** for code style checks
 
-## Main
+## Project Structure
 
-Реализуйте примитивную консольную утилиту, симулирующую работу машины Тьюринга с некоторым входным словом, в файле `Main.kt`.
+```text
+.
+├── src/
+│   ├── main/
+│   │   └── kotlin/
+│   │       ├── Main.kt
+│   │       ├── TuringMachine.kt
+│   │       └── Definitions.kt
+│   └── test/
+│       └── kotlin/
+├── build.gradle.kts
+├── settings.gradle.kts
+└── README.md
+```
 
-Программа должна поддерживать:
-* Ввод описания машины из текстового файла, переданного первым аргументом.
-* Ввод входного слова из текстового файла, переданного вторым аргументом, или из консоли, если второго аргумента нет.
-* Пошаговое (для выполнения каждого последующего шага нужно нажать `Enter` в консоли) или 
-  автоматическое исполнение программы для машины Тьюринга. Выбор режима должен происходить с помощью дополнительного аргумента `--auto`.
-* Настройку задержки между шагами исполнения в автоматическом режиме. Пауза между шагами задается параметром `--delay` числом с плавающей точкой в секундах, значение по умолчанию - 0.5 секунды.
-* Во время исполнения программы состояние машины после каждого шага должно выводиться в отдельной строке или нескольких строках.
-  Описание состояния должно включать в себя текущее состояние и текущее содержимое ленты с выделением символа, на который указывает головка ленты.
-* После завершения исполнения программы должно быть выведено конечное состояние ленты и результат (Accepted или Rejected).
+## Core Components
 
-Для работы с аргументами командной строки можно воспользоваться библиотекой [Clikt](https://ajalt.github.io/clikt/), она уже добавлена в проект.
+### `TuringMachine`
 
-Формат файла описания Машины Тьюринга может быть любым разумным. Пример описания
+The main class responsible for machine execution. It stores:
+
+- starting state;
+- accepting state;
+- rejecting state;
+- transition functions.
+
+It exposes methods for creating the initial snapshot, simulating one step, and producing a full simulation sequence.
+
+### `Tape`
+
+Represents a finite segment of a potentially infinite tape.
+
+The tape stores only the meaningful part of the content while still behaving as if blank cells exist infinitely in both directions. This keeps memory usage proportional to the actually visited or non-blank area of the tape.
+
+### `Snapshot`
+
+Represents the current configuration of the machine:
+
+- current state;
+- current tape content;
+- current head position.
+
+Snapshots make it easy to print, debug, and inspect the execution process.
+
+## Machine Definition Format
+
+A machine can be described in a plain text file:
+
 ```text
 start: state_0
 accept: state_ac
 reject: state_rj
 blank: _
-state_0 0 -> state_0  0 >
-state_0 1 -> state_rj 1 ^
+
+state_0 0 -> state_0 1 >
+state_0 1 -> state_0 0 >
 state_0 _ -> state_ac _ ^
 ```
-`start` - стартовое состояние, `accept` и `reject` - допускающее и отвергающее состояние, `blank` - символ заполнитель для пустых элементов ленты (`BLANK`).
-Переход представляется, как `состояние символ -> новое_состояние новый_символ смещение`, смещение может быть `<`, `^` или `>`.
 
-Для чтения и обработки ввода можно (но не обязательно) применять `Scanner` и другие решения стандартной библиотеки java и kotlin.
+Where:
 
-Формат вывод состояние машины после каждого шага может быть любым разумным. Пример
+- `start` is the initial state;
+- `accept` is the accepting state;
+- `reject` is the rejecting state;
+- `blank` is the visual representation of the blank tape symbol;
+- each transition has the following format:
+
+```text
+current_state current_symbol -> next_state new_symbol move
+```
+
+Supported moves:
+
+| Symbol | Meaning |
+|---|---|
+| `<` | Move head left |
+| `>` | Move head right |
+| `^` | Stay in place |
+
+## Example
+
+The following machine inverts a binary string by replacing `0` with `1` and `1` with `0`:
+
+```text
+start: state_0
+accept: state_ac
+reject: state_rj
+blank: _
+
+state_0 0 -> state_0 1 >
+state_0 1 -> state_0 0 >
+state_0 _ -> state_ac _ ^
+```
+
+Input:
+
+```text
+001101
+```
+
+Expected final tape:
+
+```text
+110010
+```
+
+## Running the Project
+
+Run tests:
+
+```bash
+./gradlew test
+```
+
+Check code style:
+
+```bash
+./gradlew ktlintCheck
+```
+
+Automatically fix formatting issues:
+
+```bash
+./gradlew ktlintFormat
+```
+
+Run the CLI application:
+
+```bash
+./gradlew run --args="machine.txt input.txt"
+```
+
+Run in automatic mode:
+
+```bash
+./gradlew run --args="machine.txt input.txt --auto"
+```
+
+Run in automatic mode with custom delay:
+
+```bash
+./gradlew run --args="machine.txt input.txt --auto --delay 0.2"
+```
+
+If the input file is not provided, the program can read the input word from the console.
+
+## Console Output
+
+During execution, the program prints the current machine state and tape content. Example:
+
 ```text
 State: state_0
-_ _ 0001 _ _
-       ^
+_ _ 0 0 1 1 0 1 _ _
+    ^
 ```
-Вам **не требуется** форматировать вывод особым образом, делать цветной вывод, очищать консоль от вывода предыдущих состояний Машины Тьюринга.
-Вывод должен быть понятным, но не стоит уделять особого внимания его оформлению.
 
-Запишите короткий gif или видео файл с демонстрацией вашего консольного интерфейса. Загрузите его на **любой файлообменник**, отправьте ссылку на видео-демонстрацию в качестве комментария к MR при отправке решения.
+After reaching the accepting or rejecting state, the program prints the final tape and execution result.
 
-При выполнении этой части задания уделите внимание
-* работе с входными файлами,
-* обработке ошибок пользователя и ввода,
-* дружелюбности и понятности интерфейса,
-* эффективности реализации.
+## Why This Project Is Useful
 
-## Отправка решения
-Решение можно проверить с помощью тестов, которые запускаются в интерфейсе IntelliJ IDEA или через консоль `./gradlew test` (*Nix) или `.\gradlew test` (Windows).
-Убедитесь, что ваш код корректно отформатирован через `./gradlew ktlintCheck` (*Nix) или `.\gradlew ktlintCheck` (Windows).
-Проблемы с форматированием можно попытаться автоматически исправить с помощью команды `./gradlew ktlintFormat` (*Nix) или `.\gradlew ktlintFormat` (Windows).
+This project is a compact implementation of several important programming concepts:
 
-Готовое решение добавьте в ветку `solution`. В комментарий к MR пришлите **ссылку на демонстрацию** работы консольного интерфейса. 
-После создания MR убедитесь, что тесты в CI/CD прошли (загорелась зеленая галочка).
+- modeling formal systems with code;
+- designing mutable and copyable state objects;
+- working with lazy sequences;
+- parsing custom text formats;
+- building a CLI application;
+- reasoning about asymptotic complexity;
+- representing infinite structures with finite memory.
+
+It is especially useful as a small educational project for understanding how theoretical computation models can be translated into practical software abstractions.
+
+## Possible Improvements
+
+- Add colored terminal output.
+- Add execution step limits to safely stop infinite simulations.
+- Support comments and better validation in machine definition files.
+- Add more example machines.
+- Export execution history to a file.
+- Add a small web UI or visualizer.
+
+## License
+
+This project is intended for educational purposes. Add a license file if you plan to reuse or distribute it publicly.
